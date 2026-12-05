@@ -1,0 +1,73 @@
+name: Signed test APK (not a release)
+'on':
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: guardian-test-apk
+jobs:
+  test-apk:
+    name: Build signed test APK from main or an open PR branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - name: Require main or an open same-repo PR branch at this exact commit
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        if [ "${GITHUB_REF}" = "refs/heads/main" ]; then exit 0; fi
+        case "${GITHUB_REF}" in refs/heads/*) ;; *) echo "branch refs only"; exit 1;; esac
+        BRANCH="${GITHUB_REF#refs/heads/}"
+        N=$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}" --jq 'map(select(.head.repo.full_name == "'"${GITHUB_REPOSITORY}"'" and .head.sha == "'"${GITHUB_SHA}"'" and .base.ref == "main")) | length')
+        test "$N" -ge 1 || { echo "no open same-repo PR at this exact commit"; exit 1; }
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: '9.3.1'
+        cache-disabled: true
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools platforms;android-36.1 build-tools;36.0.0
+    - name: Restore signing key
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      run: |
+        set -euo pipefail
+        umask 077
+        test -n "$KEYSTORE_BASE64"
+        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/netra-release.jks"
+    - name: Build signed APK
+      env:
+        KEYSTORE_PATH: ${{ runner.temp }}/netra-release.jks
+        STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      run: gradle --no-daemon --stacktrace assembleRelease
+    - name: Verify signature and package
+      env:
+        EXPECTED_CERT_SHA256: ${{ secrets.RELEASE_CERT_SHA256 }}
+      run: |
+        set -euo pipefail
+        APK=app/build/outputs/apk/release/app-release.apk
+        "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/signature.txt"
+        test -n "$EXPECTED_CERT_SHA256"
+        ACTUAL="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/signature.txt" | tr -d '[:space:]' | tr 'A-F' 'a-f')"
+        test "$ACTUAL" = "$EXPECTED_CERT_SHA256"
+        "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "^package:"
+        mkdir -p out
+        cp "$APK" "out/guardian-test-${GITHUB_SHA::7}.apk"
+        (cd out && sha256sum *.apk > SHA256SUMS && echo "Built from $GITHUB_SHA ref $GITHUB_REF" >> SHA256SUMS)
+    - uses: actions/upload-artifact@v4
+      with:
+        name: guardian-test-apk
+        path: out/
+        retention-days: 3
+        if-no-files-found: error
