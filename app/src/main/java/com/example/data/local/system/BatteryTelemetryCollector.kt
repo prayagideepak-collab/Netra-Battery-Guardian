@@ -11,6 +11,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import com.example.domain.engine.CurrentUnitLearner
 import com.example.domain.model.AppStandbyBucket
 import com.example.domain.model.BatteryHealthState
 import com.example.domain.model.BatteryTelemetry
@@ -32,6 +33,8 @@ class BatteryTelemetryCollector @Inject constructor(
     context.getSystemService(Context.POWER_SERVICE) as? PowerManager
   private val connectivityManager: ConnectivityManager? =
     context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+
+  private val currentUnitLearner = CurrentUnitLearner()
 
   fun collect(
     intentOverride: Intent? = null,
@@ -67,12 +70,20 @@ class BatteryTelemetryCollector @Inject constructor(
 
     val tempTenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
     val temperatureCelsius = if (tempTenths != Int.MIN_VALUE) tempTenths / 10f else Float.NaN
-    // Android documents millivolts and microamps. Never infer another unit by magnitude.
+    // Android documents millivolts and microamps, but many phones report milliamps. The unit is learned
+    // from ENERGY_COUNTER when possible, else a charging-only rule applies (see CurrentUnitLearner).
     val voltageMv = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.takeIf { it > 0 } ?: -1
     val rawCurrent = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Int.MIN_VALUE
     val rawAvgCurrent = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE) ?: Int.MIN_VALUE
     val chosenRaw = if (rawCurrent != Int.MIN_VALUE) rawCurrent else rawAvgCurrent
-    val currentMa = if (chosenRaw == Int.MIN_VALUE) Float.NaN else chosenRaw / 1000f
+    val energyNwhNow = runCatching { batteryManager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER) }
+      .getOrNull()?.takeIf { it > 0L && it != Long.MIN_VALUE }
+    val currentMa = if (chosenRaw == Int.MIN_VALUE) {
+      Float.NaN
+    } else {
+      currentUnitLearner.observe(chosenRaw, voltageMv, energyNwhNow, android.os.SystemClock.elapsedRealtime())
+      currentUnitLearner.toMilliAmps(chosenRaw, isCharging && isPlugged)
+    }
 
     val chargeCounterRaw = batteryManager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) ?: -1L
     val chargeCounterUah = if (chargeCounterRaw > 0L) chargeCounterRaw else -1L
@@ -139,8 +150,7 @@ class BatteryTelemetryCollector @Inject constructor(
 
     return BatteryTelemetry(
       collectionStartedElapsedMillis = collectionStarted,
-      energyCounterNwh = runCatching { batteryManager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER) }
-        .getOrNull()?.takeIf { it > 0L && it != Long.MIN_VALUE },
+      energyCounterNwh = energyNwhNow,
       timestampMillis = System.currentTimeMillis(),
       batteryStatus = status,
       levelPercent = levelPercent,
