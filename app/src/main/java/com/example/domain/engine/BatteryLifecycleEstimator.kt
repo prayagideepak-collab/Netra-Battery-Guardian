@@ -86,9 +86,8 @@ class BatteryLifecycleEstimator @Inject constructor(
 
     val chargeCounterRaw = batteryManager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) ?: -1L
     val chargeCounterUah = if (chargeCounterRaw > 0L) chargeCounterRaw else -1L
-    val estimatedCapacityMah = if (chargeCounterUah > 0L && levelPercent in 15..100) {
-      ((chargeCounterUah / 1000.0) / (levelPercent / 100.0)).toInt()
-    } else -1
+    // Owner decision Q191: no counter-derived capacity estimate; capacity is Unavailable.
+    val estimatedCapacityMah = -1
     // No API-backed design baseline exists here. Old seeded baselines are not evidence.
     // Preserve old records, but never derive health/wear from them or infer lifetime cycles.
     val dayBucket = nowMillis / MILLIS_PER_DAY
@@ -132,7 +131,7 @@ class BatteryLifecycleEstimator @Inject constructor(
     _latestEntry.value = entry
 
     val cycleStr = if (estimatedCycleCount >= 0) estimatedCycleCount.toInt().toString() else "Unavailable"
-    val capacityStr = if (estimatedCapacityMah > 0) "approximately ${estimatedCapacityMah}mAh" else "Unavailable"
+    val capacityStr = "Unavailable"
     logWriter.append("CYCLE_HEALTH", "Observed daily check: OS cycles=$cycleStr; capacity=$capacityStr; design/wear/health=Unavailable")
     dao.insertActivityLog(ActivityLogEntity(
       timestampMillis = nowMillis, category = LogCategory.BATTERY.name, severity = LogSeverity.INFO.name,

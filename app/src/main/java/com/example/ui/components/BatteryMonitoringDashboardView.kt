@@ -407,6 +407,7 @@ fun BatteryMonitoringDashboardView(
             label = if (isHindi) "बैटरी क्षमता" else "Capacity (Counter)",
             value = capacityLabel,
             valueTag = "sentinel_battery_capacity_value",
+            showWhenUnavailable = true,
           )
         }
       }
@@ -933,8 +934,10 @@ private fun SentinelSpecRow(
   label: String,
   value: String,
   valueTag: String,
+  showWhenUnavailable: Boolean = false,
 ) {
-  if (value.isBlank() || value.contains("Unavailable", ignoreCase = true)) return
+  if (value.isBlank()) return
+  if (!showWhenUnavailable && value.contains("Unavailable", ignoreCase = true)) return
 
   Row(
     modifier = Modifier.fillMaxWidth(),

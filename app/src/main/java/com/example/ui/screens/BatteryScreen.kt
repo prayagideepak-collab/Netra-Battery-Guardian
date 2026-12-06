@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import com.example.domain.model.capacityText
 import com.example.domain.model.batteryLevelText
 import com.example.domain.model.telemetryText
 import androidx.compose.foundation.layout.Arrangement
@@ -132,7 +131,7 @@ fun BatteryScreen(
             style = MaterialTheme.typography.bodyLarge,
           )
           Text(
-            text = listOfNotNull(t.plugType.name.takeIf { t.isPlugged }, telemetryText(diag.rollingAvgCurrentMa, " mA", 0).takeIf { it.isNotBlank() }, capacityText(t.estimatedCapacityMah).takeIf { it.isNotBlank() }).joinToString(" • ") +
+            text = listOfNotNull(t.plugType.name.takeIf { t.isPlugged }, telemetryText(diag.rollingAvgCurrentMa, " mA", 0).takeIf { it.isNotBlank() }).joinToString(" • ") +
               (t.chargeCycleCount?.let { " • Cycles: $it" } ?: ""),
             style = TelemetryMonoStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
