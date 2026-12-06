@@ -104,7 +104,7 @@ class BatteryLifecycleAndDozeTest {
     val entry1 = firstChargeRes.latestEntry
     assertNotNull(entry1)
     assertEquals(42f, entry1!!.estimatedCycleCount, 0.01f)
-    assertEquals(4050, entry1.estimatedCapacityMah)
+    assertEquals(-1, entry1.estimatedCapacityMah)
     assertEquals(-1, entry1.designCapacityMah)
     assertEquals(-1f, entry1.degradationPercent, 0f)
     assertEquals(-1f, entry1.healthPercent, 0f)

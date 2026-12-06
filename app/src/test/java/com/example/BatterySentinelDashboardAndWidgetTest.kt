@@ -133,7 +133,7 @@ class BatterySentinelDashboardAndWidgetTest {
     composeTestRule.onNodeWithTag("sentinel_battery_technology_value")
       .assertTextContains("Li-ion", substring = true)
     composeTestRule.onNodeWithTag("sentinel_battery_capacity_value")
-      .assertTextContains("Counter-derived ~4500 mAh", substring = true)
+      .assertTextContains("Unavailable", substring = true)
 
     // 2. Temperature Monitoring card
     composeTestRule.onNodeWithTag("sentinel_temperature_card")

@@ -19,7 +19,8 @@ class AbsoluteTruthProtocolTest {
   @Test fun unknownDataHasNoDisplayNumberAndRealZeroIsPreserved() {
     assertEquals("", batteryLevelText(-1))
     assertEquals("0%", batteryLevelText(0))
-    assertEquals("", capacityText(-1))
+    assertEquals("Unavailable", capacityText(-1))
+    assertEquals("Unavailable", capacityText(4500))
     assertEquals("", telemetryText(Float.NaN))
     assertEquals("0.0 mA", telemetryText(0f," mA"))
   }
