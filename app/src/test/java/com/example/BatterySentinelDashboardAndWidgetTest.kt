@@ -132,8 +132,8 @@ class BatterySentinelDashboardAndWidgetTest {
       .assertTextContains("Good", substring = true)
     composeTestRule.onNodeWithTag("sentinel_battery_technology_value")
       .assertTextContains("Li-ion", substring = true)
-    composeTestRule.onNodeWithTag("sentinel_battery_capacity_value")
-      .assertTextContains("Unavailable", substring = true)
+    // Q191: no counter-derived capacity; the row is hidden as Unavailable.
+    composeTestRule.onNodeWithTag("sentinel_battery_capacity_value").assertDoesNotExist()
 
     // 2. Temperature Monitoring card
     composeTestRule.onNodeWithTag("sentinel_temperature_card")
