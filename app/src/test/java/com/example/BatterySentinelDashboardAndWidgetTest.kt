@@ -241,7 +241,8 @@ class BatterySentinelDashboardAndWidgetTest {
 
     composeTestRule.onNodeWithTag("sentinel_battery_health_value").assertDoesNotExist()
     composeTestRule.onNodeWithTag("sentinel_battery_technology_value").assertDoesNotExist()
-    composeTestRule.onNodeWithTag("sentinel_battery_capacity_value").assertDoesNotExist()
+    // Q192: the capacity row stays visible and says Unavailable.
+    composeTestRule.onNodeWithTag("sentinel_battery_capacity_value").assertTextContains("Unavailable", substring = true)
 
     composeTestRule.onNodeWithTag("sentinel_current_card").performScrollTo()
     composeTestRule.onNodeWithTag("sentinel_charging_current_value").assertDoesNotExist()
